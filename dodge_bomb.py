@@ -149,11 +149,11 @@ def main():
         if check_bound(kk_rct) != (True, True):
             kk_rct.move_ip(-sum_mv[0], -sum_mv[1])
 
-        # 🐤 移動方向に応じてこうかとん画像を切り替える
+        #移動方向に応じてこうかとん画像を切り替える
         kk_img = kk_imgs.get(tuple(sum_mv), kk_imgs[(0, 0)])
         screen.blit(kk_img, kk_rct)
 
-        # 💣 爆弾拡大・加速・追従処理
+        # 爆弾拡大・加速・追従処理
         idx = min(tmr // 500, 9)
         bb_img = bb_imgs[idx]
 
