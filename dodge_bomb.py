@@ -2,6 +2,7 @@ import os
 import random
 import sys
 import time
+import math
 import pygame as pg
 
 WIDTH, HEIGHT = 1100, 650
@@ -64,12 +65,55 @@ def init_bb_imgs() -> tuple[list[pg.Surface], list[int]]:
     return bb_imgs, bb_accs
 
 
+def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
+    """
+    移動量タプルと対応するこうかとんSurfaceの辞書を返す
+    戻り値：{移動量タプル: Surface}
+    """
+    base_img = pg.image.load("fig/3.png")
+    kk_dict = {
+        (0, 0): pg.transform.rotozoom(base_img, 0, 0.9),
+        (+5, 0): pg.transform.rotozoom(base_img, 0, 0.9),
+        (+5, -5): pg.transform.rotozoom(base_img, -45, 0.9),
+        (0, -5): pg.transform.rotozoom(base_img, -90, 0.9),
+        (-5, -5): pg.transform.rotozoom(base_img, -135, 0.9),
+        (-5, 0): pg.transform.rotozoom(base_img, 180, 0.9),
+        (-5, +5): pg.transform.rotozoom(base_img, 135, 0.9),
+        (0, +5): pg.transform.rotozoom(base_img, 90, 0.9),
+        (+5, +5): pg.transform.rotozoom(base_img, 45, 0.9),
+    }
+    return kk_dict
+
+
+def calc_orientation(org: pg.Rect, dst: pg.Rect, current_xy: tuple[float, float]) -> tuple[float, float]:
+    """
+    爆弾がこうかとんに近づくための速度ベクトルを計算する
+    org: 爆弾Rect, dst: こうかとんRect
+    戻り値：速度ベクトル (vx, vy)
+    """
+    dx = dst.centerx - org.centerx
+    dy = dst.centery - org.centery
+    dist = math.sqrt(dx ** 2 + dy ** 2)
+
+    # 300px以内なら慣性として前のベクトルを維持
+    if dist < 300:
+        return current_xy
+
+    # 正規化して速度を一定にする（√50 ≒ 7.07）
+    norm = math.sqrt(dx ** 2 + dy ** 2)
+    vx = dx / norm * math.sqrt(50)
+    vy = dy / norm * math.sqrt(50)
+    return vx, vy
+
+
 def main():
     pg.display.set_caption("逃げろ！こうかとん")
     screen = pg.display.set_mode((WIDTH, HEIGHT))
     bg_img = pg.image.load("fig/pg_bg.jpg")    
-    kk_img = pg.transform.rotozoom(pg.image.load("fig/3.png"), 0, 0.9)
-    kk_rct = kk_img.get_rect()
+
+    # こうかとん画像辞書を用意
+    kk_imgs = get_kk_imgs()
+    kk_rct = kk_imgs[(0, 0)].get_rect()
     kk_rct.center = 300, 200
 
     # 爆弾生成
@@ -77,7 +121,7 @@ def main():
     bb_rct = bb_imgs[0].get_rect()
     bb_rct.centerx = random.randint(0, WIDTH)
     bb_rct.centery = random.randint(0, HEIGHT)
-    vx, vy = +5, +5
+    vx, vy = +5.0, +5.0  # float型にしておく（追従計算のため）
 
     clock = pg.time.Clock()
     tmr = 0
@@ -94,7 +138,7 @@ def main():
             game_over(screen)
             return
 
-        # こうかとん移動
+        # こうかとん移動処理
         key_lst = pg.key.get_pressed()
         sum_mv = [0, 0]
         for key, mv in DELTA.items():
@@ -104,11 +148,17 @@ def main():
         kk_rct.move_ip(sum_mv)
         if check_bound(kk_rct) != (True, True):
             kk_rct.move_ip(-sum_mv[0], -sum_mv[1])
+
+        # 🐤 移動方向に応じてこうかとん画像を切り替える
+        kk_img = kk_imgs.get(tuple(sum_mv), kk_imgs[(0, 0)])
         screen.blit(kk_img, kk_rct)
 
-        # 爆弾拡大・加速処理
-        idx = min(tmr // 500, 9)  # 段階的に選択
+        # 💣 爆弾拡大・加速・追従処理
+        idx = min(tmr // 500, 9)
         bb_img = bb_imgs[idx]
+
+        # 追従方向の速度ベクトルを計算
+        vx, vy = calc_orientation(bb_rct, kk_rct, (vx, vy))
         avx = vx * bb_accs[idx]
         avy = vy * bb_accs[idx]
 
