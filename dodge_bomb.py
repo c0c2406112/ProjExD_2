@@ -125,6 +125,8 @@ def main():
 
     clock = pg.time.Clock()
     tmr = 0
+    start_time = time.time()
+    score = 0
 
     while True:
         for event in pg.event.get():
@@ -137,6 +139,10 @@ def main():
         if kk_rct.colliderect(bb_rct):
             game_over(screen)
             return
+        
+        # 経過時間・スコア計算
+        elapsed = int(time.time() - start_time)
+        score = elapsed * 10  # 生存1秒ごとに10点
 
         # こうかとん移動処理
         key_lst = pg.key.get_pressed()
@@ -149,7 +155,7 @@ def main():
         if check_bound(kk_rct) != (True, True):
             kk_rct.move_ip(-sum_mv[0], -sum_mv[1])
 
-        #移動方向に応じてこうかとん画像を切り替える
+        # 移動方向に応じてこうかとん画像を切り替える
         kk_img = kk_imgs.get(tuple(sum_mv), kk_imgs[(0, 0)])
         screen.blit(kk_img, kk_rct)
 
@@ -169,6 +175,14 @@ def main():
         if not tate:
             vy *= -1
         screen.blit(bb_img, bb_rct)
+
+        #経過時間・スコアの表示
+        font = pg.font.Font(None, 50)
+        time_sfc = font.render(f"Time: {elapsed}s", True, (255, 255, 255))
+        score_sfc = font.render(f"Score: {score}", True, (255, 215, 0))
+        screen.blit(time_sfc, (50, 50))
+        screen.blit(score_sfc, (50, 100))
+
 
         pg.display.update()
         tmr += 1
