@@ -21,38 +21,47 @@ def check_bound(rct: pg.Rect) -> tuple[bool, bool]:
     画面内ならTrue／画面外ならFalse
     """
     yoko, tate = True, True
-    if rct.left < 0 or WIDTH < rct.right:  # 横方向にはみ出ていたら
+    if rct.left < 0 or WIDTH < rct.right:
         yoko = False
-    if rct.top < 0 or HEIGHT < rct.bottom:  # 縦方向にはみ出ていたら
+    if rct.top < 0 or HEIGHT < rct.bottom:
         tate = False
     return yoko, tate
 
 
 def game_over(screen: pg.Surface) -> None:
-    """
-    Game Over画面を表示する関数
-    5秒間、黒背景・泣いているこうかとん・Game Over文字列を表示する
-    """
-    # 黒いSurfaceを半透明で作成
+    """Game Over画面を表示する"""
     over_sfc = pg.Surface((WIDTH, HEIGHT))
     over_sfc.fill((0, 0, 0))
     over_sfc.set_alpha(200)
 
-    # 「Game Over」テキスト
     font = pg.font.Font(None, 100)
     text_sfc = font.render("Game Over", True, (255, 255, 255))
     text_rct = text_sfc.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 100))
 
-    # 泣いているこうかとん画像
     cry_img = pg.transform.rotozoom(pg.image.load("fig/5.png"), 0, 0.9)
     cry_rct = cry_img.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
 
-    # 描画
     screen.blit(over_sfc, (0, 0))
     screen.blit(text_sfc, text_rct)
     screen.blit(cry_img, cry_rct)
     pg.display.update()
     time.sleep(5)
+
+
+def init_bb_imgs() -> tuple[list[pg.Surface], list[int]]:
+    """
+    爆弾の大きさごとのSurfaceと加速度リストを返す
+    戻り値：爆弾Surfaceリスト, 加速度リスト
+    """
+    bb_imgs = []
+    bb_accs = []
+    for r in range(1, 11):
+        bb_img = pg.Surface((20 * r, 20 * r))
+        pg.draw.circle(bb_img, (255, 0, 0), (10 * r, 10 * r), 10 * r)
+        bb_img.set_colorkey((0, 0, 0))
+        bb_imgs.append(bb_img)
+        bb_accs.append(r)
+    return bb_imgs, bb_accs
 
 
 def main():
@@ -64,29 +73,28 @@ def main():
     kk_rct.center = 300, 200
 
     # 爆弾生成
-    bb_img = pg.Surface((20, 20))
-    pg.draw.circle(bb_img, (255, 0, 0), (10, 10), 10)
-    bb_img.set_colorkey((0, 0, 0))
-    bb_rct = bb_img.get_rect()
+    bb_imgs, bb_accs = init_bb_imgs()
+    bb_rct = bb_imgs[0].get_rect()
     bb_rct.centerx = random.randint(0, WIDTH)
     bb_rct.centery = random.randint(0, HEIGHT)
     vx, vy = +5, +5
 
     clock = pg.time.Clock()
     tmr = 0
+
     while True:
         for event in pg.event.get():
             if event.type == pg.QUIT:
                 return
 
-        screen.blit(bg_img, [0, 0]) 
+        screen.blit(bg_img, [0, 0])
 
         # 衝突判定
         if kk_rct.colliderect(bb_rct):
             game_over(screen)
             return
 
-        # 移動処理
+        # こうかとん移動
         key_lst = pg.key.get_pressed()
         sum_mv = [0, 0]
         for key, mv in DELTA.items():
@@ -96,10 +104,15 @@ def main():
         kk_rct.move_ip(sum_mv)
         if check_bound(kk_rct) != (True, True):
             kk_rct.move_ip(-sum_mv[0], -sum_mv[1])
-
-        # 描画
         screen.blit(kk_img, kk_rct)
-        bb_rct.move_ip(vx, vy)
+
+        # 爆弾拡大・加速処理
+        idx = min(tmr // 500, 9)  # 段階的に選択
+        bb_img = bb_imgs[idx]
+        avx = vx * bb_accs[idx]
+        avy = vy * bb_accs[idx]
+
+        bb_rct.move_ip(avx, avy)
         yoko, tate = check_bound(bb_rct)
         if not yoko:
             vx *= -1
