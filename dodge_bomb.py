@@ -14,12 +14,11 @@ DELTA = {
 }
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 
-
 def check_bound(rct: pg.Rect) -> tuple[bool, bool]:
     """
     引数：こうかとんRect or ばくだんRect
     戻り値：判定結果タプル（横方向，縦方向）
-    画面内ならTrue／画面外ならFalse
+    画面内ならTrue/画面外ならFalse
     """
     yoko, tate = True, True
     if rct.left < 0 or WIDTH < rct.right:
@@ -29,21 +28,27 @@ def check_bound(rct: pg.Rect) -> tuple[bool, bool]:
     return yoko, tate
 
 
-def game_over(screen: pg.Surface) -> None:
+def game_over(screen: pg.Surface, score: int) -> None:
     """Game Over画面を表示する"""
     over_sfc = pg.Surface((WIDTH, HEIGHT))
     over_sfc.fill((0, 0, 0))
     over_sfc.set_alpha(200)
 
-    font = pg.font.Font(None, 100)
-    text_sfc = font.render("Game Over", True, (255, 255, 255))
+    font_large = pg.font.Font(None, 100)
+    font_small = pg.font.Font(None, 50)
+
+    text_sfc = font_large.render("Game Over", True, (255, 255, 255))
     text_rct = text_sfc.get_rect(center=(WIDTH // 2, HEIGHT // 2 - 100))
 
+    score_sfc = font_small.render(f"Score: {score}", True, (255, 215, 0))
+    score_rct = score_sfc.get_rect(center=(WIDTH // 2, HEIGHT // 2))
+
     cry_img = pg.transform.rotozoom(pg.image.load("fig/5.png"), 0, 0.9)
-    cry_rct = cry_img.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 50))
+    cry_rct = cry_img.get_rect(center=(WIDTH // 2, HEIGHT // 2 + 100))
 
     screen.blit(over_sfc, (0, 0))
     screen.blit(text_sfc, text_rct)
+    screen.blit(score_sfc, score_rct)
     screen.blit(cry_img, cry_rct)
     pg.display.update()
     time.sleep(5)
@@ -71,16 +76,17 @@ def get_kk_imgs() -> dict[tuple[int, int], pg.Surface]:
     戻り値：{移動量タプル: Surface}
     """
     base_img = pg.image.load("fig/3.png")
+    flip_img = pg.transform.flip(base_img, True, False)
     kk_dict = {
-        (0, 0): pg.transform.rotozoom(base_img, 0, 0.9),
-        (+5, 0): pg.transform.rotozoom(base_img, 0, 0.9),
-        (+5, -5): pg.transform.rotozoom(base_img, -45, 0.9),
-        (0, -5): pg.transform.rotozoom(base_img, -90, 0.9),
-        (-5, -5): pg.transform.rotozoom(base_img, -135, 0.9),
-        (-5, 0): pg.transform.rotozoom(base_img, 180, 0.9),
-        (-5, +5): pg.transform.rotozoom(base_img, 135, 0.9),
-        (0, +5): pg.transform.rotozoom(base_img, 90, 0.9),
-        (+5, +5): pg.transform.rotozoom(base_img, 45, 0.9),
+        (0, 0): base_img,#何も押してない状態
+        (+5, 0): flip_img, #右
+        (+5, -5): pg.transform.rotozoom(flip_img, 45, 0.9),#右上
+        (0, -5): pg.transform.rotozoom(base_img, -90, 0.9),#上
+        (-5, -5): pg.transform.rotozoom(base_img, -45, 0.9),#左上
+        (-5, 0): base_img, #左
+        (-5, +5): pg.transform.rotozoom(base_img, 45, 0.9),#左下
+        (0, +5): pg.transform.rotozoom(base_img, 90, 0.9),#下
+        (+5, +5): pg.transform.rotozoom(flip_img, -45, 0.9),#右下
     }
     return kk_dict
 
@@ -104,7 +110,6 @@ def calc_orientation(org: pg.Rect, dst: pg.Rect, current_xy: tuple[float, float]
     vx = dx / norm * math.sqrt(50)
     vy = dy / norm * math.sqrt(50)
     return vx, vy
-
 
 def main():
     pg.display.set_caption("逃げろ！こうかとん")
@@ -137,7 +142,7 @@ def main():
 
         # 衝突判定
         if kk_rct.colliderect(bb_rct):
-            game_over(screen)
+            game_over(screen, score)  # ここでscoreを渡す
             return
         
         # 経過時間・スコア計算
@@ -176,18 +181,16 @@ def main():
             vy *= -1
         screen.blit(bb_img, bb_rct)
 
-        #経過時間・スコアの表示
+        # 経過時間・スコアの表示
         font = pg.font.Font(None, 50)
         time_sfc = font.render(f"Time: {elapsed}s", True, (255, 255, 255))
         score_sfc = font.render(f"Score: {score}", True, (255, 215, 0))
         screen.blit(time_sfc, (50, 50))
         screen.blit(score_sfc, (50, 100))
 
-
         pg.display.update()
         tmr += 1
         clock.tick(50)
-
 
 if __name__ == "__main__":
     pg.init()
